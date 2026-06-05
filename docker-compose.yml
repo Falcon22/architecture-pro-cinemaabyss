@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: postgres_password
       POSTGRES_DB: cinemaabyss
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./src/database/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -85,8 +85,8 @@ services:
   # Events Microservice
   events-service:
     build:
-      context: ./src/microservices/events
-      dockerfile: Dockerfile
+      context: ./src
+      dockerfile: microservices/events/Dockerfile
     container_name: cinemaabyss-events-service
     depends_on:
       - postgres
@@ -102,8 +102,8 @@ services:
   # Proxy Service (API Gateway)
   proxy-service:
     build:
-      context: ./src/microservices/proxy
-      dockerfile: Dockerfile
+      context: ./src
+      dockerfile: microservices/proxy/Dockerfile
     container_name: cinemaabyss-proxy-service
     depends_on:
       - monolith
