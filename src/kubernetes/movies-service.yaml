@@ -22,8 +22,8 @@ spec:
     spec:
       containers:
       - name: movies-service
-        image: ghcr.io/db-exp/cinemaabysstest/movies-service:latest
-        imagePullPolicy: Always
+        image: ghcr.io/falcon22/architecture-pro-cinemaabyss/movies-service:latest
+        imagePullPolicy: Never
         ports:
         - containerPort: 8081
         env:

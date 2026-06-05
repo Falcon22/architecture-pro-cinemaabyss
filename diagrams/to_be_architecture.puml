@@ -1,0 +1,90 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров системы КиноБездна (To-Be)
+
+Person(user, "Пользователь")
+
+System_Boundary(cinemaabyss, "Система КиноБездна") {
+    Container(web, "Web App", "JavaScript, React", "Веб-приложение")
+    Container(mobile, "Mobile App", "iOS / Android", "Мобильное приложение")
+    Container(tv, "Smart TV App", "Android TV / Tizen / Web OS / AOSP", "Смарт-ТВ")
+
+    Container(gateway, "API Gateway", "Go", "Маршрутизация запросов, проверка JWT, выдача ссылок на CDN")
+
+    Container(auth, "Auth Service", "Go", "Регистрация и аутентификация пользователей")
+    ContainerDb(auth_db, "Auth Storage", "PostgreSQL", "Пользователи и роли")
+    ContainerDb(redis_sessions, "Redis Sessions", "Redis", "Сессии и токены, политика noeviction")
+    ContainerDb(redis_cache, "Redis Cache", "Redis", "Кэш каталога, политика allkeys-lfu")
+
+    Container(movies, "Movies Service", "Go", "Каталог фильмов, жанры, метаданные")
+    ContainerDb(movies_db, "Movies Storage", "PostgreSQL", "Фильмы и жанры")
+
+    Container(user_content, "User Content Service", "Go", "Просмотры, оценки, избранное пользователей")
+    ContainerDb(user_content_db, "User Content Storage", "PostgreSQL", "Просмотры, рейтинги, избранное")
+
+    Container(payments, "Payments Service", "Go", "Обработка платежей и транзакций")
+    ContainerDb(payments_db, "Payments Storage", "PostgreSQL", "Платежи")
+
+    Container(subscriptions, "Subscription Service", "Go", "Управление подписками и скидками")
+    ContainerDb(subscriptions_db, "Subscription Storage", "PostgreSQL", "Подписки и скидки")
+
+    ContainerQueue(kafka, "Kafka", "Apache Kafka", "Шина событий для асинхронного взаимодействия между сервисами")
+}
+
+System_Ext(payment_gateway, "Payment Gateway", "Внешняя платёжная система")
+System_Ext(recommendations_service, "Recommendation Service", "Внешняя рекомендательная система")
+SystemQueue_Ext(recommendations_mq, "RabbitMQ", "Очередь для рекомендательной системы")
+System_Ext(online_cinemas, "Онлайн-кинотеатры", "Внешние источники контента")
+System_Ext(loyalty, "Сервисы лояльности", "Программы лояльности и маркетплейсы")
+SystemDb_Ext(s3, "S3", "Хранилище файлов")
+System_Ext(cdn, "CDN", "Система доставки контента")
+
+' Пользователь -> клиентские приложения
+Rel(user, web, "Использует", "HTTPS")
+Rel(user, mobile, "Использует", "HTTPS")
+Rel(user, tv, "Использует", "HTTPS")
+
+' Клиенты -> Gateway (REST API)
+Rel(web, gateway, "REST", "HTTPS")
+Rel(mobile, gateway, "REST", "HTTPS")
+Rel(tv, gateway, "REST", "HTTPS")
+
+' Клиенты -> CDN (стриминг напрямую)
+Rel(web, cdn, "Стриминг видео", "MPEG-DASH / HLS")
+Rel(mobile, cdn, "Стриминг видео", "MPEG-DASH / HLS")
+Rel(tv, cdn, "Стриминг видео", "MPEG-DASH / HLS")
+
+' Gateway -> сервисы
+Rel(gateway, auth, "gRPC")
+Rel(gateway, movies, "gRPC")
+Rel(gateway, user_content, "gRPC")
+Rel(gateway, payments, "gRPC")
+Rel(gateway, subscriptions, "gRPC")
+Rel(gateway, recommendations_service, "Получение рекомендаций", "REST")
+
+' Сервисы -> базы данных
+Rel(auth, auth_db, "SQL")
+Rel(auth, redis_sessions, "Сессии")
+Rel(movies, movies_db, "SQL")
+Rel(movies, redis_cache, "Кэш каталога")
+Rel(user_content, user_content_db, "SQL")
+Rel(payments, payments_db, "SQL")
+Rel(subscriptions, subscriptions_db, "SQL")
+
+' Внутренние события через Kafka
+Rel(user_content, kafka, "Публикует события просмотров")
+Rel(payments, kafka, "Публикует события платежей")
+Rel(subscriptions, kafka, "Подписан на события платежей")
+
+' Внешние интеграции
+Rel(payments, payment_gateway, "Обработка платежей", "HTTPS")
+Rel(subscriptions, loyalty, "Получение скидок", "HTTPS")
+Rel(movies, online_cinemas, "Получение контента", "HTTPS")
+Rel(movies, s3, "Хранение постеров и медиа", "HTTPS")
+
+' Рекомендательная система (асинхронная отправка данных)
+Rel(user_content, recommendations_mq, "Отправка истории просмотров", "AMQP")
+Rel(recommendations_mq, recommendations_service, "Подписан на события")
+
+@enduml
